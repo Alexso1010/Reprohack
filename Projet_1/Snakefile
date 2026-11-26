@@ -36,7 +36,7 @@ rule download:
     shell:
         """
         fasterq-dump --threads {threads} --progress {wildcards.sample} -O data/
-        pigz -p {threads} data/{wildcards.sample}.fastq
+        gzip -p {threads} data/{wildcards.sample}.fastq
         """
 
 
