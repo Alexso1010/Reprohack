@@ -1,0 +1,9 @@
+region	paper
+Acute_up	169
+Acute_down	139
+Chronic_up	1288
+Chronic_down	165
+Acute_up&Chronic_up	618
+Acute_down&Chronic_down	6
+Acute_up&Chronic_down	2
+Acute_down&Chronic_up	2

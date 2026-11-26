@@ -1,0 +1,10 @@
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - gffread=0.12.7
+  - wget
+  - gzip
+  - coreutils
+  - grep
+  - sed

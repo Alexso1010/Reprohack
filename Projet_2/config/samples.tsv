@@ -1,0 +1,13 @@
+run	sample_alias	paper_code	inferred_by	layout	condition	timepoint	read_count	sample_title
+SRR7657876	acutely uninfected group 2	NA	alias_sra	PE	control	d11	34013002	Model organism or animal sample from Mus musculus
+SRR7657877	acutely uninfected group 1	NA	alias_sra	PE	control	d11	37526096	Model organism or animal sample from Mus musculus
+SRR7657879	acutely uninfected group 3	NA	alias_sra	PE	control	d11	33190710	Model organism or animal sample from Mus musculus
+SRR7657878	acutely infected group 1	NA	alias_sra	PE	infected	d11	32816042	Model organism or animal sample from Mus musculus
+SRR7657880	acutely infected group 3	NA	alias_sra	PE	infected	d11	32924361	Model organism or animal sample from Mus musculus
+SRR7657881	acutely infected group 2	NA	alias_sra	PE	infected	d11	33537239	Model organism or animal sample from Mus musculus
+SRR7657875	chronically uninfected group 3	NA	alias_sra	PE	control	d33	34530837	Model organism or animal sample from Mus musculus
+SRR7657882	chronically uninfected group 2	NA	alias_sra	PE	control	d33	41207357	Model organism or animal sample from Mus musculus
+SRR7657883	chronically uninfected group 1	NA	alias_sra	PE	control	d33	30120695	Model organism or animal sample from Mus musculus
+SRR7657872	chronically infected group 3	NA	alias_sra	PE	infected	d33	32020602	Model organism or animal sample from Mus musculus
+SRR7657873	chronically infected group 2	NA	alias_sra	PE	infected	d33	34616097	Model organism or animal sample from Mus musculus
+SRR7657874	chronically infected group 1	NA	alias_sra	PE	infected	d33	33359721	Model organism or animal sample from Mus musculus

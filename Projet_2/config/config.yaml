@@ -1,0 +1,84 @@
+# =============================================================================
+# Configuration du workflow - Projet 2 : Toxoplasma gondii / cerveau de souris
+# Reproduction de la figure 2B de Hu et al. 2020 (Front. Microbiol. 11:570903)
+# =============================================================================
+
+# Table des échantillons (générée par workflow/scripts/make_samples.py,
+# À RELIRE ET CORRIGER A LA MAIN : voir README, section "Plan d'expérience").
+samples: "config/samples.tsv"
+
+# Accession SRA du projet (utilisée par make_samples.py)
+bioproject: "PRJNA483261"
+
+# Pour tester rapidement : liste de runs à traiter (vide = tous).
+# Exemple : run_subset: ["SRR7xxxxx", "SRR7yyyyy"]
+run_subset: []
+
+threads:
+  download: 4
+  trim: 4
+  index: 8
+  quant: 8
+
+# -----------------------------------------------------------------------------
+# Conteneurs (un par outil). Valeurs possibles :
+#   - un fichier .sif local            (ex: containers/salmon_1.2.0.sif)
+#   - une image distante               (ex: docker://user/image:tag)
+# Salmon et Trimmomatic : utiliser les conteneurs FOURNIS par l'enseignement
+# (ou Damona : `damona search salmon`, `damona search trimmomatic`).
+# Les autres sont construits par containers/build_images.sh
+# (verifier d'abord s'ils existent sur Damona : `damona search <PATTERN>`).
+# -----------------------------------------------------------------------------
+containers:
+  sratools: "containers/sratools.sif"       # fasterq-dump
+  utils: "containers/gffread.sif"           # wget, gzip, gffread, coreutils
+  trimmomatic: "containers/trimmomatic_0.39.sif"   # FOURNI
+  salmon: "containers/salmon_1.2.0.sif"            # FOURNI
+  deseq2: "containers/deseq2.sif"           # DESeq2 + tximport + ggVennDiagram
+
+# Commande pour lancer Trimmomatic dans son conteneur.
+# Selon l'image : "trimmomatic" ou "java -jar /chemin/vers/trimmomatic.jar"
+trimmomatic_cmd: "trimmomatic"
+
+# -----------------------------------------------------------------------------
+# Référence : Ensembl release 100, GRCm38.p6 (comme dans le papier)
+# -----------------------------------------------------------------------------
+reference:
+  genome_url: "https://ftp.ensembl.org/pub/release-100/fasta/mus_musculus/dna/Mus_musculus.GRCm38.dna.toplevel.fa.gz"
+  gff_url: "https://ftp.ensembl.org/pub/release-100/gff3/mus_musculus/Mus_musculus.GRCm38.100.gff3.gz"
+  cdna_url: "https://ftp.ensembl.org/pub/release-100/fasta/mus_musculus/cdna/Mus_musculus.GRCm38.cdna.all.fa.gz"
+
+  # "cdna"    : on utilise directement le FASTA cDNA d'Ensembl (léger, rapide)
+  # "gffread" : on construit le transcriptome depuis génome + GFF3 avec gffread
+  #             (c'est ce que décrit l'énoncé ; plus long, nécessite le génome)
+  transcriptome_mode: "cdna"
+
+# -----------------------------------------------------------------------------
+# Trimmomatic (v0.39) - paramètres NON précisés dans le papier : hypothèses
+# -----------------------------------------------------------------------------
+trimmomatic:
+  adapters: "resources/adapters.fa"
+  illuminaclip: "2:30:10"
+  steps: "LEADING:3 TRAILING:3 SLIDINGWINDOW:4:15 MINLEN:36"
+
+# -----------------------------------------------------------------------------
+# Salmon (v1.2.0) - paramètres NON précisés dans le papier : hypothèses
+# -----------------------------------------------------------------------------
+salmon:
+  kmer: 31
+  # Décoys (génome entier ajouté à l'index, "gentrome"). Recommandé par Salmon
+  # mais lourd en RAM/disque ; le papier n'en parle pas -> false par défaut.
+  use_decoys: false
+  libtype: "A"            # détection automatique
+  quant_extra: "--validateMappings"
+
+# -----------------------------------------------------------------------------
+# DESeq2 - seuils du papier : p < 0.05 (non ajustée) et |log2FC| >= 1.5
+# -----------------------------------------------------------------------------
+deseq2:
+  pvalue_cutoff: 0.05
+  use_padj: false          # false = p-value brute (comme annoncé dans le papier)
+  lfc_cutoff: 1.5
+  min_total_count: 10      # filtre des transcrits très faiblement exprimés
+                           # (non précisé dans le papier : hypothèse)
+  design: "separate"       # un modèle par temps (j11, j33) ; voir docs/

@@ -1,0 +1,340 @@
+# =============================================================================
+# Snakefile - Reproduction de la figure 2B (Venn des DETs) de
+# Hu et al. 2020, "Transcriptomic profiling of mouse brain during acute and
+# chronic infections by Toxoplasma gondii oocysts", Front. Microbiol. 11:570903
+#
+# Étapes :
+#   SRA -> fasterq-dump -> Trimmomatic -> Salmon quant -> DESeq2 -> Venn
+#   (génome/annotation Ensembl 100 -> transcriptome -> Salmon index)
+#
+# Chaque règle s'exécute dans un conteneur (directive `container:`).
+# Lancement : voir run.sh / README.md
+# =============================================================================
+import csv
+
+configfile: "config/config.yaml"
+
+C = config["containers"]
+T = config["threads"]
+REF = config["reference"]
+
+# ----------------------------------------------------------------------------
+# Table des échantillons
+# colonnes : run, sample_alias, layout (SE|PE), condition (control|infected),
+#            timepoint (d11|d33)
+# ----------------------------------------------------------------------------
+with open(config["samples"], newline="") as fh:
+    samples = list(csv.DictReader(fh, delimiter="\t"))
+if config.get("run_subset"):
+    samples = [s for s in samples if s["run"] in config["run_subset"]]
+if not samples:
+    raise ValueError(f"Aucun échantillon retenu dans {config['samples']}")
+
+required = {"run", "layout", "condition", "timepoint"}
+missing_cols = required - set(samples[0].keys())
+if missing_cols:
+    raise ValueError(f"Colonnes manquantes dans {config['samples']}: {missing_cols}")
+for col in ("condition", "timepoint", "layout"):
+    if any((s[col] or "").strip() in ("", "NA") for s in samples):
+        raise ValueError(
+            f"Valeurs manquantes dans la colonne '{col}' de {config['samples']} : "
+            "complétez le fichier à la main (voir README)."
+        )
+if not {s["condition"] for s in samples} <= {"control", "infected"}:
+    raise ValueError("condition doit valoir 'control' ou 'infected'")
+if not {s["timepoint"] for s in samples} <= {"d11", "d33"}:
+    raise ValueError("timepoint doit valoir 'd11' ou 'd33'")
+if not {s["layout"] for s in samples} <= {"SE", "PE"}:
+    raise ValueError("layout doit valoir 'SE' ou 'PE'")
+
+RUNS = [s["run"] for s in samples]
+LAYOUT = {s["run"]: s["layout"] for s in samples}
+SE_RUNS = [r for r in RUNS if LAYOUT[r] == "SE"]
+PE_RUNS = [r for r in RUNS if LAYOUT[r] == "PE"]
+
+
+def alt(runs):
+    """Regex d'alternatives pour contraindre les wildcards (liste vide ok)."""
+    return "|".join(runs) if runs else "NO_RUN_PLACEHOLDER"
+
+
+# ----------------------------------------------------------------------------
+# Cible finale
+# ----------------------------------------------------------------------------
+rule all:
+    input:
+        "results/deseq2/fig2B_venn.png",
+        "results/deseq2/venn_region_counts_vs_paper.tsv",
+
+
+# ----------------------------------------------------------------------------
+# 1. Téléchargement des FASTQ (SRA)
+# ----------------------------------------------------------------------------
+rule download_se:
+    output:
+        "results/raw/{run}.fastq.gz",
+    wildcard_constraints:
+        run=alt(SE_RUNS),
+    threads: T["download"]
+    container: C["sratools"]
+    log: "logs/download/{run}.log"
+    shell:
+        r"""
+        tmp=$(mktemp -d results/raw/.{wildcards.run}.XXXXXX)
+        fasterq-dump --threads {threads} --split-3 --progress \
+            --outdir $tmp --temp $tmp {wildcards.run} > {log} 2>&1
+        gzip -c $tmp/{wildcards.run}.fastq > {output}
+        rm -rf $tmp
+        """
+
+
+rule download_pe:
+    output:
+        r1="results/raw/{run}_1.fastq.gz",
+        r2="results/raw/{run}_2.fastq.gz",
+    wildcard_constraints:
+        run=alt(PE_RUNS),
+    threads: T["download"]
+    container: C["sratools"]
+    log: "logs/download/{run}.log"
+    shell:
+        r"""
+        tmp=$(mktemp -d results/raw/.{wildcards.run}.XXXXXX)
+        fasterq-dump --threads {threads} --split-3 --progress \
+            --outdir $tmp --temp $tmp {wildcards.run} > {log} 2>&1
+        gzip -c $tmp/{wildcards.run}_1.fastq > {output.r1}
+        gzip -c $tmp/{wildcards.run}_2.fastq > {output.r2}
+        rm -rf $tmp
+        """
+
+
+# ----------------------------------------------------------------------------
+# 2. Nettoyage des reads (Trimmomatic 0.39)
+#    Paramètres non précisés dans le papier -> voir config.yaml et docs/
+# ----------------------------------------------------------------------------
+rule trim_se:
+    input:
+        "results/raw/{run}.fastq.gz",
+    output:
+        "results/trimmed/{run}.se.fastq.gz",
+    wildcard_constraints:
+        run=alt(SE_RUNS),
+    params:
+        cmd=config["trimmomatic_cmd"],
+        adapters=config["trimmomatic"]["adapters"],
+        clip=config["trimmomatic"]["illuminaclip"],
+        steps=config["trimmomatic"]["steps"],
+    threads: T["trim"]
+    container: C["trimmomatic"]
+    log: "logs/trim/{run}.log"
+    shell:
+        r"""
+        {params.cmd} SE -threads {threads} -phred33 {input} {output} \
+            ILLUMINACLIP:{params.adapters}:{params.clip} {params.steps} > {log} 2>&1
+        """
+
+
+rule trim_pe:
+    input:
+        r1="results/raw/{run}_1.fastq.gz",
+        r2="results/raw/{run}_2.fastq.gz",
+    output:
+        r1="results/trimmed/{run}_1.paired.fastq.gz",
+        r2="results/trimmed/{run}_2.paired.fastq.gz",
+        u1=temp("results/trimmed/{run}_1.unpaired.fastq.gz"),
+        u2=temp("results/trimmed/{run}_2.unpaired.fastq.gz"),
+    wildcard_constraints:
+        run=alt(PE_RUNS),
+    params:
+        cmd=config["trimmomatic_cmd"],
+        adapters=config["trimmomatic"]["adapters"],
+        clip=config["trimmomatic"]["illuminaclip"],
+        steps=config["trimmomatic"]["steps"],
+    threads: T["trim"]
+    container: C["trimmomatic"]
+    log: "logs/trim/{run}.log"
+    shell:
+        r"""
+        {params.cmd} PE -threads {threads} -phred33 \
+            {input.r1} {input.r2} \
+            {output.r1} {output.u1} {output.r2} {output.u2} \
+            ILLUMINACLIP:{params.adapters}:{params.clip} {params.steps} > {log} 2>&1
+        """
+
+
+# ----------------------------------------------------------------------------
+# 3. Référence : génome, annotation, transcriptome
+# ----------------------------------------------------------------------------
+rule download_cdna:
+    output:
+        "resources/Mus_musculus.GRCm38.cdna.all.fa.gz",
+    params:
+        url=REF["cdna_url"],
+    container: C["utils"]
+    log: "logs/reference/download_cdna.log"
+    shell:
+        "wget -q -O {output} {params.url} 2> {log}"
+
+
+rule download_genome:
+    output:
+        "resources/Mus_musculus.GRCm38.dna.toplevel.fa.gz",
+    params:
+        url=REF["genome_url"],
+    container: C["utils"]
+    log: "logs/reference/download_genome.log"
+    shell:
+        "wget -q -O {output} {params.url} 2> {log}"
+
+
+rule download_gff:
+    output:
+        "resources/Mus_musculus.GRCm38.100.gff3.gz",
+    params:
+        url=REF["gff_url"],
+    container: C["utils"]
+    log: "logs/reference/download_gff.log"
+    shell:
+        "wget -q -O {output} {params.url} 2> {log}"
+
+
+rule build_transcriptome_gffread:
+    """Mode 'gffread' : transcriptome construit depuis génome + GFF3."""
+    input:
+        genome="resources/Mus_musculus.GRCm38.dna.toplevel.fa.gz",
+        gff="resources/Mus_musculus.GRCm38.100.gff3.gz",
+    output:
+        "resources/transcriptome_gffread.fa",
+    container: C["utils"]
+    log: "logs/reference/gffread.log"
+    shell:
+        r"""
+        zcat {input.genome} > resources/.genome.tmp.fa
+        zcat {input.gff}    > resources/.annot.tmp.gff3
+        gffread resources/.annot.tmp.gff3 -g resources/.genome.tmp.fa -w {output}.raw 2> {log}
+        # Les IDs de transcrits du GFF3 Ensembl sont préfixés par "transcript:"
+        sed 's/^>transcript:/>/' {output}.raw > {output}
+        rm -f {output}.raw resources/.genome.tmp.fa resources/.annot.tmp.gff3
+        """
+
+
+def transcriptome_fasta(wildcards=None):
+    if REF["transcriptome_mode"] == "gffread":
+        return "resources/transcriptome_gffread.fa"
+    return "resources/Mus_musculus.GRCm38.cdna.all.fa.gz"
+
+
+rule make_gentrome:
+    """Transcriptome + génome (décoys), seulement si salmon.use_decoys."""
+    input:
+        tx=transcriptome_fasta,
+        genome="resources/Mus_musculus.GRCm38.dna.toplevel.fa.gz",
+    output:
+        gentrome="resources/gentrome.fa.gz",
+        decoys="resources/decoys.txt",
+    container: C["utils"]
+    shell:
+        r"""
+        zcat {input.genome} | grep '^>' | cut -d ' ' -f1 | sed 's/^>//' > {output.decoys}
+        # concaténation : transcriptome d'abord, génome ensuite (exigé par Salmon)
+        case {input.tx} in
+            *.gz) cat {input.tx} {input.genome} > {output.gentrome} ;;
+            *)    cat {input.tx} | gzip -c > {output.gentrome}.tx.gz
+                  cat {output.gentrome}.tx.gz {input.genome} > {output.gentrome}
+                  rm -f {output.gentrome}.tx.gz ;;
+        esac
+        """
+
+
+# ----------------------------------------------------------------------------
+# 4. Index Salmon
+# ----------------------------------------------------------------------------
+USE_DECOYS = bool(config["salmon"]["use_decoys"])
+K = config["salmon"]["kmer"]
+
+
+def index_inputs(wildcards=None):
+    if USE_DECOYS:
+        return {"fa": "resources/gentrome.fa.gz", "decoys": "resources/decoys.txt"}
+    return {"fa": transcriptome_fasta()}
+
+
+rule salmon_index:
+    input:
+        unpack(index_inputs),
+    output:
+        directory(f"results/index/salmon_k{K}"),
+    params:
+        k=K,
+        decoys=lambda wc, input: f"-d {input.decoys}" if USE_DECOYS else "",
+    threads: T["index"]
+    container: C["salmon"]
+    log: "logs/salmon/index.log"
+    shell:
+        "salmon index -t {input.fa} -i {output} -k {params.k} {params.decoys} -p {threads} > {log} 2>&1"
+
+
+# ----------------------------------------------------------------------------
+# 5. Quantification Salmon (par transcrit)
+# ----------------------------------------------------------------------------
+def quant_reads(wildcards):
+    r = wildcards.run
+    if LAYOUT[r] == "SE":
+        return [f"results/trimmed/{r}.se.fastq.gz"]
+    return [
+        f"results/trimmed/{r}_1.paired.fastq.gz",
+        f"results/trimmed/{r}_2.paired.fastq.gz",
+    ]
+
+
+def reads_flag(wildcards, input):
+    if len(input.reads) == 1:
+        return f"-r {input.reads[0]}"
+    return f"-1 {input.reads[0]} -2 {input.reads[1]}"
+
+
+rule salmon_quant:
+    input:
+        index=f"results/index/salmon_k{K}",
+        reads=quant_reads,
+    output:
+        "results/quant/{run}/quant.sf",
+    params:
+        reads=reads_flag,
+        lib=config["salmon"]["libtype"],
+        extra=config["salmon"]["quant_extra"],
+        outdir="results/quant/{run}",
+    threads: T["quant"]
+    container: C["salmon"]
+    log: "logs/salmon/quant_{run}.log"
+    shell:
+        "salmon quant -i {input.index} -l {params.lib} {params.reads} "
+        "-o {params.outdir} -p {threads} {params.extra} > {log} 2>&1"
+
+
+# ----------------------------------------------------------------------------
+# 6. Expression différentielle (DESeq2 + tximport) et diagramme de Venn
+# ----------------------------------------------------------------------------
+rule deseq2_venn:
+    input:
+        quants=expand("results/quant/{run}/quant.sf", run=RUNS),
+        samples=config["samples"],
+        paper="resources/paper_fig2B_counts.tsv",
+    output:
+        venn="results/deseq2/fig2B_venn.png",
+        cmp="results/deseq2/venn_region_counts_vs_paper.tsv",
+    params:
+        outdir="results/deseq2",
+        pval=config["deseq2"]["pvalue_cutoff"],
+        padj=str(config["deseq2"]["use_padj"]).upper(),
+        lfc=config["deseq2"]["lfc_cutoff"],
+        mincount=config["deseq2"]["min_total_count"],
+        design=config["deseq2"]["design"],
+    container: C["deseq2"]
+    log: "logs/deseq2/deseq2.log"
+    shell:
+        "Rscript workflow/scripts/deseq2_venn.R "
+        "--samples {input.samples} --quant results/quant --outdir {params.outdir} "
+        "--paper {input.paper} --pvalue {params.pval} --use_padj {params.padj} "
+        "--lfc {params.lfc} --min_count {params.mincount} --design {params.design} "
+        "> {log} 2>&1"

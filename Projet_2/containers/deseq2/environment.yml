@@ -1,0 +1,11 @@
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.3
+  - bioconductor-deseq2=1.42.0
+  - bioconductor-tximport=1.30.0
+  - r-ggvenndiagram
+  - r-ggplot2
+  # Le papier ne donne pas la version de DESeq2 (il écrit "v3.6.1", qui est en
+  # fait une version de R) : choix documenté dans docs/reproducibility_gaps.md

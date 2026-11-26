@@ -1,0 +1,9 @@
+results/
+logs/
+.snakemake/
+containers/*.sif
+resources/Mus_musculus*
+resources/transcriptome_gffread.fa
+resources/gentrome.fa.gz
+resources/decoys.txt
+config/samples.tsv
