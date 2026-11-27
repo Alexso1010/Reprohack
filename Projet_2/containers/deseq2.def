@@ -1,0 +1,19 @@
+Bootstrap: docker
+From: mambaorg/micromamba:1.5.8
+
+%post
+    # Le papier ne donne pas la version de DESeq2 (il écrit "v3.6.1", qui est en
+    # fait une version de R) : choix documenté dans docs/reproducibility_gaps.md
+    micromamba install -y -n base -c conda-forge -c bioconda \
+        r-base=4.3 \
+        bioconductor-deseq2=1.42.0 \
+        bioconductor-tximport=1.30.0 \
+        r-ggvenndiagram \
+        r-ggplot2
+    micromamba clean --all --yes
+
+%environment
+    export PATH=/opt/conda/bin:$PATH
+
+%labels
+    Description DESeq2 / tximport / ggVennDiagram pour le projet Toxoplasma RNA-seq

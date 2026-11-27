@@ -1,0 +1,14 @@
+Bootstrap: docker
+From: mambaorg/micromamba:1.5.8
+
+%post
+    micromamba install -y -n base -c conda-forge -c bioconda \
+        sra-tools=3.0.10 \
+        gzip
+    micromamba clean --all --yes
+
+%environment
+    export PATH=/opt/conda/bin:$PATH
+
+%labels
+    Description sra-tools 3.0.10 pour le projet Toxoplasma RNA-seq

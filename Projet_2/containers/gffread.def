@@ -1,11 +1,14 @@
 Bootstrap: docker
 From: mambaorg/micromamba:1.5.8
 
-%files
-    environment.yml /environment.yml
-
 %post
-    micromamba install -y -n base -f /environment.yml
+    micromamba install -y -n base -c conda-forge -c bioconda \
+        gffread=0.12.7 \
+        wget \
+        gzip \
+        coreutils \
+        grep \
+        sed
     micromamba clean --all --yes
 
 %environment

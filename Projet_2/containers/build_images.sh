@@ -27,8 +27,7 @@ if [ ${#TOOLS[@]} -eq 0 ]; then
 fi
 
 for tool in "${TOOLS[@]}"; do
-    [ -d "$tool" ] || { echo "Recette inconnue : $tool" >&2; exit 1; }
-
+    [ -f "$tool.def" ] || { echo "Recette inconnue : $tool.def introuvable" >&2; exit 1; }
     # nom du .sif attendu par config/config.yaml
     case "$tool" in
         salmon) sif="salmon_1.2.0.sif" ;;
@@ -38,7 +37,6 @@ for tool in "${TOOLS[@]}"; do
     echo "== Build $tool -> $sif =="
 
     (
-        cd "$tool"
         apptainer build --force "../$sif" "$tool.def"
     )
 done

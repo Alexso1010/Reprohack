@@ -1,11 +1,9 @@
 Bootstrap: docker
 From: mambaorg/micromamba:1.5.8
 
-%files
-    environment.yml /environment.yml
-
 %post
-    micromamba install -y -n base -f /environment.yml
+    micromamba install -y -n base -c conda-forge -c bioconda \
+        salmon=1.2.0
     micromamba clean --all --yes
 
 %environment
