@@ -86,12 +86,27 @@ ma_plot <- function(df, title, label = FALSE) {
     text(df$baseMean, df$log2FoldChange, labels = df$name, pos = 3, cex = 0.5)
 }
 
+
+# Gènes de la traduction (locus tags issus de KEGG)
+translation <- readLines(translation_file)
+translation <- translation[nzchar(translation)]
+tr_df <- plot_df[plot_df$locus %in% translation, ]
+cat(sprintf("Gènes de la traduction retrouvés dans les résultats : %d / %d\n",
+            nrow(tr_df), length(translation)))
+# erreur parlante pour éviter que ça plante
+if (nrow(tr_df) == 0)
+  stop("Aucun gène de la traduction trouvé : vérifiez les identifiants (KEGG vs GFF)")
+
+# Supp. Fig. 3 : jeu de données complet
+pdf(file.path(outdir, "figures", "MA_plot_all.pdf"), width = 5.5, height = 5.5)
+ma_plot(plot_df, "All genes")
+dev.off()
+
 # Supp. Fig. 3 : jeu de données complet
 # Gènes nommés sur la figure de l'article, avec le décalage (x, y) de leur étiquette,
 # en unités du graphique. Ces décalages sont à ajuster à l'œil après un premier rendu.
 label_offsets <- list(frr = c(-1.5, 1.8), infA = c(0.5, 2.6), infB = c(3.0, -0.8),
                       infC = c(3.0, 0.5),  tsf  = c(1.5, 1.0), pth  = c(-2.5, -0.8))
-
 pdf(file.path(outdir, "figures", "MA_plot_translation.pdf"), width = 5.5, height = 5.5)
 
 x <- log2(tr_df$baseMean)                       # (1) abscisse en log2 base mean
