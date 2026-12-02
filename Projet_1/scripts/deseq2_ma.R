@@ -96,11 +96,14 @@ add_legend <- function(pos, with_aa = FALSE) {
 }
 
 # Étiquettes : un trait du point vers le nom du gène (écrit en italique).
-# `offsets` donne, pour chaque gène, le décalage (x, y) de l'étiquette en unités du graphique.
-add_gene_labels <- function(x, y, gene_names, offsets) {
-  for (g in names(offsets)) {
-    i <- which(tolower(gene_names) == tolower(g))
-    if (length(i) == 0) { message("Gène à étiqueter absent des résultats : ", g); next }
+# label_loci : symbole -> locus tag ; offsets : décalage (x, y) de l'étiquette.
+add_gene_labels <- function(x, y, loci, label_loci, offsets) {
+  for (g in names(label_loci)) {
+    i <- which(loci == label_loci[[g]])
+    if (length(i) == 0) {
+      message("Gène à étiqueter absent du graphique : ", g, " (", label_loci[[g]], ")")
+      next
+    }
     i <- i[1]
     tx <- x[i] + offsets[[g]][1]
     ty <- y[i] + offsets[[g]][2]
@@ -126,6 +129,19 @@ tr_df <- plot_df[plot_df$locus %in% translation, ]
 cat(sprintf("Gènes 'traduction' retrouvés dans les résultats : %d / %d\n",
             nrow(tr_df), length(translation)))
 
+# Gènes à étiqueter (symbole -> locus tag NCTC 8325, d'après AureoWiki)
+label_loci <- c(frr = "SAOUHSC_01236", infA = "SAOUHSC_02489", infB = "SAOUHSC_01246",
+                infC = "SAOUHSC_01786", tsf  = "SAOUHSC_01234", pth  = "SAOUHSC_00475")
+
+# Diagnostic (affiché dans logs/deseq2.log) : chaque gène sera-t-il tracé ?
+for (g in names(label_loci)) {
+  l <- label_loci[[g]]
+  cat(sprintf("  étiquette %-5s (%s) : %s\n", g, l,
+              if (l %in% tr_df$locus) "OK, sera tracée"
+              else if (l %in% res_df$locus) "dans les résultats mais PAS dans la liste 'traduction' (ou baseMean = 0)"
+              else "locus introuvable dans les résultats"))
+}
+
 # Décalages des étiquettes, à ajuster à l'œil après un premier rendu
 label_offsets <- list(frr = c(-1.5, 1.8), infA = c(0.5, 2.6), infB = c(3.0, -0.8),
                       infC = c(3.0, 0.5),  tsf  = c(1.5, 1.0), pth  = c(-2.5, -0.8))
@@ -142,7 +158,6 @@ aa <- tr_df$locus %in% aa_trna_ids
 points(tr_df$log2base[aa], tr_df$log2FoldChange[aa], pch = 21, bg = fill[aa],
        col = "black", cex = 1.2, lwd = 1.5)
 
-add_gene_labels(tr_df$log2base, tr_df$log2FoldChange, tr_df$name, label_offsets)
+add_gene_labels(tr_df$log2base, tr_df$log2FoldChange, tr_df$locus, label_loci, label_offsets)
 add_legend("bottomleft", with_aa = TRUE)
-add_gene_labels(plot_df$log2base, plot_df$log2FoldChange, plot_df$name, label_offsets)
 dev.off()
