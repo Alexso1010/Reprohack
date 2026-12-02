@@ -144,4 +144,5 @@ points(tr_df$log2base[aa], tr_df$log2FoldChange[aa], pch = 21, bg = fill[aa],
 
 add_gene_labels(tr_df$log2base, tr_df$log2FoldChange, tr_df$name, label_offsets)
 add_legend("bottomleft", with_aa = TRUE)
+add_gene_labels(plot_df$log2base, plot_df$log2FoldChange, plot_df$name, label_offsets)
 dev.off()
