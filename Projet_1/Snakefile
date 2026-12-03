@@ -50,21 +50,32 @@ rule trim:
 rule get_genome:
     """Télécharge le génome de référence (S. aureus NCTC 8325, CP000253.1)."""
     output: "data/reference.fasta"
-    container: "containers/utils.sif" 
+    log: "logs/get_genome.log"
+    retries: 3                  # Snakemake relance la règle jusqu'à 3 fois en cas d'échec
+    container: "containers/utils.sif"
     shell:
         """
-        wget -q -O {output} "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=CP000253.1&rettype=fasta"
+        wget -nv --tries=5 --waitretry=10 --retry-connrefused \
+             --retry-on-http-error=429,500,502,503,504 \
+             -O {output} "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=CP000253.1&rettype=fasta" \
+             > {log} 2>&1
+        test -s {output}
         """
 
 rule get_annotation:
     """Télécharge l'annotation GFF3 du même génome."""
     output: "data/reference.gff"
+    log: "logs/get_annotation.log"
+    retries: 3
     container: "containers/utils.sif"
     shell:
         """
-        wget -q -O {output} "https://www.ncbi.nlm.nih.gov/sviewer/viewer.cgi?db=nuccore&report=gff3&id=CP000253.1"
+        wget -nv --tries=5 --waitretry=10 --retry-connrefused \
+             --retry-on-http-error=429,500,502,503,504 \
+             -O {output} "https://www.ncbi.nlm.nih.gov/sviewer/viewer.cgi?db=nuccore&report=gff3&id=CP000253.1" \
+             > {log} 2>&1
+        test -s {output}
         """
-
 
 rule bowtie_index:
     """Construit l'index Bowtie à partir du fasta (une seule fois, partagé par tous les échantillons)."""
