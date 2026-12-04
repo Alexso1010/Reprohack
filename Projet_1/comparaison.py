@@ -33,7 +33,11 @@ for i, s in enumerate(("xls", "csv")):
     ax[i].scatter(m[f"A_{s}"][~sig], m[f"log2FoldChange_{s}"][~sig], s=3, c="grey", alpha=.4)
     ax[i].scatter(m[f"A_{s}"][sig], m[f"log2FoldChange_{s}"][sig], s=4, c="red", alpha=.6)
     ax[i].axhline(0, c="k", lw=.5)
-    ax[i].set(title=f"MA plot – {s} (n sig = {sig.sum()})",
+    if s == "xls":
+        title = "article"
+    else:
+        title = "Notre méthode"
+    ax[i].set(title=f"MA plot – {title} \n  (n sig = {sig.sum()})",
               xlabel="log2(baseMean)", ylabel="log2FoldChange")
 ax[1].sharex(ax[0]); ax[1].sharey(ax[0])
 
@@ -42,8 +46,8 @@ x, y = m["log2FoldChange_xls"], m["log2FoldChange_csv"]
 lim = [min(x.min(), y.min()), max(x.max(), y.max())]
 ax[2].scatter(x, y, s=3, c="grey", alpha=.4)
 ax[2].plot(lim, lim, "r--", lw=1)
-ax[2].set(title=f"log2FC xls vs csv (r = {x.corr(y):.3f})",
-          xlabel="log2FC (xls)", ylabel="log2FC (csv)")
+ax[2].set(title=f"log2FC article vs notre méthode \n (r = {x.corr(y):.3f})",
+          xlabel="log2FC (article)", ylabel="log2FC (notre méthode)")
 
 
 # Concordance point à point des baseMean (log2)
@@ -51,8 +55,8 @@ x, y = m["A_xls"], m["A_csv"]
 lim = [min(x.min(), y.min()), max(x.max(), y.max())]
 ax[3].scatter(x, y, s=3, c="grey", alpha=.4)
 ax[3].plot(lim, lim, "r--", lw=1)
-ax[3].set(title=f"baseMean xls vs csv (r = {x.corr(y):.3f})",
-          xlabel="baseMean (xls)", ylabel="baseMean (csv)")
+ax[3].set(title=f"baseMean article vs notre méthode\n  (r = {x.corr(y):.3f})",
+          xlabel="baseMean (article)", ylabel="baseMean (notre méthode)")
 
 plt.tight_layout()
 plt.savefig("Projet_1/resultats/comparaison/comparaison_MA.svg")  # SVG, pratique pour l'assemblage sous Inkscape
@@ -106,7 +110,7 @@ for v in ["baseMean", "log2FoldChange"]:
     print(f"  Écart rel. méd.: {(abs(x - y) / (abs(x) + 1e-9)).median():.2%}")
     print(f"  Identiques (1e-3): {np.isclose(x, y, rtol=1e-3, atol=1e-6).mean():.1%}")
 
-print("\n\n comparaison log2FC xls (x) vs csv (y) :")
+print("\n\n comparaison log2FC article (x) vs notre méthode (y) :")
 x, y = m["log2FoldChange_xls"], m["log2FoldChange_csv"]
 
 slope = np.polyfit(x, y, 1)[0]
