@@ -13,7 +13,7 @@ set -euo pipefail #arrêt du scrip si erreur
 # Se placer à la racine du dépôt, quel que soit l'endroit d'où on lance le script
 cd "$(dirname "$0")"
 
-CORES="${CORES:-4}"
+CORES="${CORES:-$(nproc)}"
 
 # 1. Vérifier que les outils nécessaires sont présents
 for cmd in apptainer snakemake wget; do
