@@ -32,7 +32,7 @@ rule download:
     """Télécharge les FASTQ depuis la SRA (reads single-end) puis les compresse."""
     output: "data/{sample}.fastq.gz"
     threads: 2
-    benchmark: "benchmarks/bowtie_map_{sample}.tsv" #pour mesurer le temps de calcul et les threads utilisés
+    benchmark: "benchmarks/download_{sample}.tsv" #pour mesurer le temps de calcul et les threads utilisés
     container: "containers/sratoolkit.sif"
     shell:
         """
@@ -45,7 +45,7 @@ rule trim:
     input: "data/{sample}.fastq.gz"
     output: "results/trimmed/{sample}.trimmed.fastq.gz"
     threads: 1
-    benchmark: "benchmarks/bowtie_map_{sample}.tsv"    #mesure du temps de calcul et des threads utilisés
+    benchmark: "benchmarks/trim_{sample}.tsv"    #mesure du temps de calcul et des threads utilisés
     container: "containers/cutadapt.sif"
     shell: "cutadapt -q 20 -m 25 -o {output} {input}"
 
@@ -57,6 +57,7 @@ rule get_genome:
     log: "logs/get_genome.log"
     retries: 3                  # Snakemake relance la règle jusqu'à 3 fois en cas d'échec
     container: "containers/utils.sif"
+    benchmark: "benchmarks/get_genome.tsv"
     shell:
         """
         wget -nv --tries=5 --waitretry=10 --retry-connrefused \
@@ -73,6 +74,7 @@ rule get_annotation:
     log: "logs/get_annotation.log"
     retries: 3
     container: "containers/utils.sif"
+    benchmark: "benchmarks/get_annotation.tsv"
     shell:
         """
         wget -nv --tries=5 --waitretry=10 --retry-connrefused \
@@ -87,6 +89,7 @@ rule bowtie_index:
     input: "data/reference.fasta"
     output: INDEX_FILES
     threads: 1
+    benchmark: "benchmarks/bowtie_index.tsv"
     params: prefix=INDEX_PREFIX   # préfixe (texte), pas un fichier : bowtie-build crée les 6 fichiers
     log: "logs/bowtie_index.log"
     container: "containers/mapping.sif" 
@@ -105,6 +108,7 @@ rule bowtie_map:
     log: "logs/bowtie_map_{sample}.log"   # Bowtie y écrit son taux de mapping
     threads: 1     #on télécharge les 6 à la fois mais deux coeurs restent libres
     container: "containers/mapping.sif"
+    benchmark: "benchmarks/bowtie_map_{sample}.tsv"
     shell:
         """
         bowtie -p {threads} -S {params.prefix} <(gunzip -c {input.reads}) 2> {log} \
@@ -120,7 +124,7 @@ rule count:
     output: "results/counts/counts.txt"
     threads: 8        #On met 8 coeurs car cette tâche tourne seule
     log: "logs/featurecounts.log"
-    benchmark: "benchmarks/bowtie_map_{sample}.tsv"    #mesure du temps de calcul et des threads utilisés
+    benchmark: "benchmarks/count.tsv"    #mesure du temps de calcul et des threads utilisés
     container: "containers/subread.sif"
     shell:
         """
@@ -134,6 +138,7 @@ rule translation_genes:
     threads: 1
     params: pathways=config["kegg_pathways"]
     container: "containers/utils.sif"
+    benchmark: "benchmarks/translation_genes.tsv"
     shell: "python3 scripts/kegg_translation_genes.py {params.pathways} > {output}"
 
 rule deseq2:
@@ -147,6 +152,7 @@ rule deseq2:
         ma_all="results/figures/MA_plot_all.pdf",
         ma_translation="results/figures/MA_plot_translation.pdf"
     threads: 1
+    benchmark: "benchmarks/deseq2.tsv"
     params:
         # "SRR1:persister,SRR2:control,..." construit depuis config.yaml
         samples=",".join(f"{s}:{c}" for s, c in config["samples"].items())
