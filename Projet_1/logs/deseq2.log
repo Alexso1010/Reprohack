@@ -1,0 +1,21 @@
+Warning message:
+multiple methods tables found for ‘pos’ 
+Aminoacyl-tRNA synthétases repérées dans le GFF : 20
+estimating size factors
+estimating dispersions
+gene-wise dispersion estimates
+mean-dispersion relationship
+final dispersion estimates
+fitting model and testing
+Gènes testés : 2752 ; différentiellement exprimés (padj < 0.05) : 1482 (up : 711, down : 771)
+null device 
+          1 
+Gènes 'traduction' retrouvés dans les résultats : 166 / 170
+  étiquette frr   (SAOUHSC_01236) : OK, sera tracée
+  étiquette infA  (SAOUHSC_02489) : OK, sera tracée
+  étiquette infB  (SAOUHSC_01246) : OK, sera tracée
+  étiquette infC  (SAOUHSC_01786) : OK, sera tracée
+  étiquette tsf   (SAOUHSC_01234) : OK, sera tracée
+  étiquette pth   (SAOUHSC_00475) : OK, sera tracée
+null device 
+          1 
