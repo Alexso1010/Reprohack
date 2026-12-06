@@ -1,0 +1,473 @@
+Assuming unrestricted shared filesystem usage.
+
+SNAKEMAKE
+=========
+  Date: 2026-12-05 15:46:02
+  Workflow ID: 35e7adfd-b480-4a9d-a0e2-f80c38069cec
+  Platform: Linux-6.8.0-90-generic-x86_64-with-glibc2.39
+  Host: machine1bf19af2-b539-4710-8a87-634d4043a07b
+  User: ubuntu
+  Snakemake version: 9.27.2
+  Python version: 3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]
+  Command: /home/ubuntu/.local/bin/snakemake --use-apptainer --cores 8 --printshellcmds
+  Snakefile: /home/ubuntu/Reprohack/Projet_1/Snakefile
+  Base directory: /home/ubuntu/Reprohack/Projet_1
+  Run directory: /home/ubuntu/Reprohack/Projet_1
+  Working directory: /home/ubuntu/Reprohack/Projet_1
+  Config file(s): ['config.yaml']
+  Config MD5: 2fc8470add9ef1c0d55701edba35c80d
+
+Building DAG of jobs...
+Using shell: /usr/bin/bash
+Provided cores: 8
+Rules claiming more threads will be scaled down.
+Job stats:
+job                  count
+-----------------  -------
+download                 6
+get_annotation           1
+get_genome               1
+translation_genes        1
+bowtie_index             1
+trim                     6
+bowtie_map               6
+count                    1
+deseq2                   1
+all                      1
+total                   25
+
+Select jobs to execute...
+Execute 4 jobs...
+[Sat Dec  5 15:46:03 2026]
+localrule download:
+    output: data/SRR10379721.fastq.gz
+    jobid: 5
+    benchmark: benchmarks/download_SRR10379721.tsv
+    reason: Missing output files: data/SRR10379721.fastq.gz
+    wildcards: sample=SRR10379721
+    threads: 2
+    resources: tmpdir=/tmp
+Shell command: 
+        fasterq-dump --threads 2 --progress SRR10379721 -O data/
+        pigz -p 2 data/SRR10379721.fastq
+        
+Activating singularity image containers/sratoolkit.sif
+[Sat Dec  5 15:46:03 2026]
+localrule download:
+    output: data/SRR10379726.fastq.gz
+    jobid: 22
+    benchmark: benchmarks/download_SRR10379726.tsv
+    reason: Missing output files: data/SRR10379726.fastq.gz
+    wildcards: sample=SRR10379726
+    threads: 2
+    resources: tmpdir=/tmp
+Shell command: 
+        fasterq-dump --threads 2 --progress SRR10379726 -O data/
+        pigz -p 2 data/SRR10379726.fastq
+        
+Activating singularity image containers/sratoolkit.sif
+[Sat Dec  5 15:46:03 2026]
+localrule download:
+    output: data/SRR10379722.fastq.gz
+    jobid: 10
+    benchmark: benchmarks/download_SRR10379722.tsv
+    reason: Missing output files: data/SRR10379722.fastq.gz
+    wildcards: sample=SRR10379722
+    threads: 2
+    resources: tmpdir=/tmp
+Shell command: 
+        fasterq-dump --threads 2 --progress SRR10379722 -O data/
+        pigz -p 2 data/SRR10379722.fastq
+        
+Activating singularity image containers/sratoolkit.sif
+[Sat Dec  5 15:46:03 2026]
+localrule download:
+    output: data/SRR10379723.fastq.gz
+    jobid: 13
+    benchmark: benchmarks/download_SRR10379723.tsv
+    reason: Missing output files: data/SRR10379723.fastq.gz
+    wildcards: sample=SRR10379723
+    threads: 2
+    resources: tmpdir=/tmp
+Shell command: 
+        fasterq-dump --threads 2 --progress SRR10379723 -O data/
+        pigz -p 2 data/SRR10379723.fastq
+        
+Activating singularity image containers/sratoolkit.sif
+Select jobs to execute...
+[Sat Dec  5 15:55:49 2026]
+Finished jobid: 22 (Rule: download)
+1 of 25 steps (4%) done
+Execute 2 jobs...
+[Sat Dec  5 15:55:49 2026]
+localrule translation_genes:
+    output: results/annotation/translation_genes.txt
+    jobid: 24
+    benchmark: benchmarks/translation_genes.tsv
+    reason: Missing output files: results/annotation/translation_genes.txt
+    resources: tmpdir=/tmp
+Shell command: python3 scripts/kegg_translation_genes.py sao03010 sao00970 br:sao03012 > results/annotation/translation_genes.txt
+Activating singularity image containers/utils.sif
+[Sat Dec  5 15:55:49 2026]
+localrule get_genome:
+    output: data/reference.fasta
+    log: logs/get_genome.log
+    jobid: 7
+    benchmark: benchmarks/get_genome.tsv
+    reason: Missing output files: data/reference.fasta
+    resources: tmpdir=/tmp
+Shell command: 
+        wget -nv --tries=5 --waitretry=10 --retry-connrefused              --retry-on-http-error=429,500,502,503,504              -O data/reference.fasta "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=CP000253.1&rettype=fasta"              > logs/get_genome.log 2>&1
+        test -s data/reference.fasta
+        
+Activating singularity image containers/utils.sif
+Select jobs to execute...
+[Sat Dec  5 15:55:51 2026]
+Finished jobid: 7 (Rule: get_genome)
+2 of 25 steps (8%) done
+Execute 1 jobs...
+[Sat Dec  5 15:55:51 2026]
+localrule trim:
+    input: data/SRR10379726.fastq.gz
+    output: results/trimmed/SRR10379726.trimmed.fastq.gz
+    jobid: 21
+    benchmark: benchmarks/trim_SRR10379726.tsv
+    reason: Missing output files: results/trimmed/SRR10379726.trimmed.fastq.gz; Input files updated by another job: data/SRR10379726.fastq.gz
+    wildcards: sample=SRR10379726
+    resources: tmpdir=/tmp
+Shell command: cutadapt -q 20 -m 25 -o results/trimmed/SRR10379726.trimmed.fastq.gz data/SRR10379726.fastq.gz
+Activating singularity image containers/cutadapt.sif
+Select jobs to execute...
+[Sat Dec  5 15:55:55 2026]
+Finished jobid: 24 (Rule: translation_genes)
+3 of 25 steps (12%) done
+Execute 1 jobs...
+[Sat Dec  5 15:55:55 2026]
+localrule bowtie_index:
+    input: data/reference.fasta
+    output: results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    log: logs/bowtie_index.log
+    jobid: 6
+    benchmark: benchmarks/bowtie_index.tsv
+    reason: Missing output files: results/index/reference.2.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.4.ebwt, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt, results/index/reference.3.ebwt; Input files updated by another job: data/reference.fasta
+    resources: tmpdir=/tmp
+Shell command: bowtie-build data/reference.fasta results/index/reference > logs/bowtie_index.log 2>&1
+Activating singularity image containers/mapping.sif
+Select jobs to execute...
+[Sat Dec  5 15:56:00 2026]
+Finished jobid: 6 (Rule: bowtie_index)
+4 of 25 steps (16%) done
+Execute 1 jobs...
+[Sat Dec  5 15:56:00 2026]
+localrule get_annotation:
+    output: data/reference.gff
+    log: logs/get_annotation.log
+    jobid: 23
+    benchmark: benchmarks/get_annotation.tsv
+    reason: Missing output files: data/reference.gff
+    resources: tmpdir=/tmp
+Shell command: 
+        wget -nv --tries=5 --waitretry=10 --retry-connrefused              --retry-on-http-error=429,500,502,503,504              -O data/reference.gff "https://www.ncbi.nlm.nih.gov/sviewer/viewer.cgi?db=nuccore&report=gff3&id=CP000253.1"              > logs/get_annotation.log 2>&1
+        test -s data/reference.gff
+        
+Activating singularity image containers/utils.sif
+Select jobs to execute...
+[Sat Dec  5 15:56:20 2026]
+Finished jobid: 23 (Rule: get_annotation)
+5 of 25 steps (20%) done
+[Sat Dec  5 16:01:21 2026]
+Finished jobid: 13 (Rule: download)
+6 of 25 steps (24%) done
+Execute 2 jobs...
+[Sat Dec  5 16:01:21 2026]
+localrule download:
+    output: data/SRR10379725.fastq.gz
+    jobid: 19
+    benchmark: benchmarks/download_SRR10379725.tsv
+    reason: Missing output files: data/SRR10379725.fastq.gz
+    wildcards: sample=SRR10379725
+    threads: 2
+    resources: tmpdir=/tmp
+Shell command: 
+        fasterq-dump --threads 2 --progress SRR10379725 -O data/
+        pigz -p 2 data/SRR10379725.fastq
+        
+[Sat Dec  5 16:01:21 2026]
+localrule trim:
+    input: data/SRR10379723.fastq.gz
+    output: results/trimmed/SRR10379723.trimmed.fastq.gz
+    jobid: 12
+    benchmark: benchmarks/trim_SRR10379723.tsv
+    reason: Missing output files: results/trimmed/SRR10379723.trimmed.fastq.gz; Input files updated by another job: data/SRR10379723.fastq.gz
+    wildcards: sample=SRR10379723
+    resources: tmpdir=/tmp
+Activating singularity image containers/sratoolkit.sif
+Shell command: cutadapt -q 20 -m 25 -o results/trimmed/SRR10379723.trimmed.fastq.gz data/SRR10379723.fastq.gz
+Activating singularity image containers/cutadapt.sif
+Select jobs to execute...
+[Sat Dec  5 16:02:47 2026]
+Finished jobid: 10 (Rule: download)
+7 of 25 steps (28%) done
+Execute 1 jobs...
+[Sat Dec  5 16:02:47 2026]
+localrule download:
+    output: data/SRR10379724.fastq.gz
+    jobid: 16
+    benchmark: benchmarks/download_SRR10379724.tsv
+    reason: Missing output files: data/SRR10379724.fastq.gz
+    wildcards: sample=SRR10379724
+    threads: 2
+    resources: tmpdir=/tmp
+Shell command: 
+        fasterq-dump --threads 2 --progress SRR10379724 -O data/
+        pigz -p 2 data/SRR10379724.fastq
+        
+Activating singularity image containers/sratoolkit.sif
+Select jobs to execute...
+[Sat Dec  5 16:06:18 2026]
+Finished jobid: 5 (Rule: download)
+8 of 25 steps (32%) done
+Execute 2 jobs...
+[Sat Dec  5 16:06:18 2026]
+localrule trim:
+    input: data/SRR10379722.fastq.gz
+    output: results/trimmed/SRR10379722.trimmed.fastq.gz
+    jobid: 9
+    benchmark: benchmarks/trim_SRR10379722.tsv
+    reason: Missing output files: results/trimmed/SRR10379722.trimmed.fastq.gz; Input files updated by another job: data/SRR10379722.fastq.gz
+    wildcards: sample=SRR10379722
+    resources: tmpdir=/tmp
+Shell command: cutadapt -q 20 -m 25 -o results/trimmed/SRR10379722.trimmed.fastq.gz data/SRR10379722.fastq.gz
+Activating singularity image containers/cutadapt.sif
+[Sat Dec  5 16:06:18 2026]
+localrule trim:
+    input: data/SRR10379721.fastq.gz
+    output: results/trimmed/SRR10379721.trimmed.fastq.gz
+    jobid: 4
+    benchmark: benchmarks/trim_SRR10379721.tsv
+    reason: Missing output files: results/trimmed/SRR10379721.trimmed.fastq.gz; Input files updated by another job: data/SRR10379721.fastq.gz
+    wildcards: sample=SRR10379721
+    resources: tmpdir=/tmp
+Shell command: cutadapt -q 20 -m 25 -o results/trimmed/SRR10379721.trimmed.fastq.gz data/SRR10379721.fastq.gz
+Activating singularity image containers/cutadapt.sif
+[Sat Dec  5 16:18:58 2026]
+Finished jobid: 19 (Rule: download)
+9 of 25 steps (36%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 16:18:58 2026]
+localrule trim:
+    input: data/SRR10379725.fastq.gz
+    output: results/trimmed/SRR10379725.trimmed.fastq.gz
+    jobid: 18
+    benchmark: benchmarks/trim_SRR10379725.tsv
+    reason: Missing output files: results/trimmed/SRR10379725.trimmed.fastq.gz; Input files updated by another job: data/SRR10379725.fastq.gz
+    wildcards: sample=SRR10379725
+    resources: tmpdir=/tmp
+Shell command: cutadapt -q 20 -m 25 -o results/trimmed/SRR10379725.trimmed.fastq.gz data/SRR10379725.fastq.gz
+Activating singularity image containers/cutadapt.sif
+[Sat Dec  5 16:20:49 2026]
+Finished jobid: 16 (Rule: download)
+10 of 25 steps (40%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 16:20:49 2026]
+localrule trim:
+    input: data/SRR10379724.fastq.gz
+    output: results/trimmed/SRR10379724.trimmed.fastq.gz
+    jobid: 15
+    benchmark: benchmarks/trim_SRR10379724.tsv
+    reason: Missing output files: results/trimmed/SRR10379724.trimmed.fastq.gz; Input files updated by another job: data/SRR10379724.fastq.gz
+    wildcards: sample=SRR10379724
+    resources: tmpdir=/tmp
+Shell command: cutadapt -q 20 -m 25 -o results/trimmed/SRR10379724.trimmed.fastq.gz data/SRR10379724.fastq.gz
+Activating singularity image containers/cutadapt.sif
+[Sat Dec  5 16:23:54 2026]
+Finished jobid: 21 (Rule: trim)
+11 of 25 steps (44%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 16:23:54 2026]
+localrule bowtie_map:
+    input: results/trimmed/SRR10379726.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    output: results/mapping/SRR10379726.bam, results/mapping/SRR10379726.bam.bai
+    log: logs/bowtie_map_SRR10379726.log
+    jobid: 20
+    benchmark: benchmarks/bowtie_map_SRR10379726.tsv
+    reason: Missing output files: results/mapping/SRR10379726.bam; Input files updated by another job: results/index/reference.2.ebwt, results/trimmed/SRR10379726.trimmed.fastq.gz, results/index/reference.3.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.4.ebwt, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt
+    wildcards: sample=SRR10379726
+    resources: tmpdir=/tmp
+Shell command: 
+        bowtie -p 1 -S results/index/reference <(gunzip -c results/trimmed/SRR10379726.trimmed.fastq.gz) 2> logs/bowtie_map_SRR10379726.log             | samtools sort -@ 1 -o results/mapping/SRR10379726.bam -
+        samtools index results/mapping/SRR10379726.bam
+        
+Activating singularity image containers/mapping.sif
+[Sat Dec  5 16:42:35 2026]
+Finished jobid: 20 (Rule: bowtie_map)
+12 of 25 steps (48%) done
+[Sat Dec  5 16:43:37 2026]
+Finished jobid: 12 (Rule: trim)
+13 of 25 steps (52%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 16:43:37 2026]
+localrule bowtie_map:
+    input: results/trimmed/SRR10379723.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    output: results/mapping/SRR10379723.bam, results/mapping/SRR10379723.bam.bai
+    log: logs/bowtie_map_SRR10379723.log
+    jobid: 11
+    benchmark: benchmarks/bowtie_map_SRR10379723.tsv
+    reason: Missing output files: results/mapping/SRR10379723.bam; Input files updated by another job: results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/trimmed/SRR10379723.trimmed.fastq.gz, results/index/reference.rev.1.ebwt, results/index/reference.4.ebwt, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt
+    wildcards: sample=SRR10379723
+    resources: tmpdir=/tmp
+Shell command: 
+        bowtie -p 1 -S results/index/reference <(gunzip -c results/trimmed/SRR10379723.trimmed.fastq.gz) 2> logs/bowtie_map_SRR10379723.log             | samtools sort -@ 1 -o results/mapping/SRR10379723.bam -
+        samtools index results/mapping/SRR10379723.bam
+        
+Activating singularity image containers/mapping.sif
+[Sat Dec  5 16:52:47 2026]
+Finished jobid: 9 (Rule: trim)
+14 of 25 steps (56%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 16:52:47 2026]
+localrule bowtie_map:
+    input: results/trimmed/SRR10379722.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    output: results/mapping/SRR10379722.bam, results/mapping/SRR10379722.bam.bai
+    log: logs/bowtie_map_SRR10379722.log
+    jobid: 8
+    benchmark: benchmarks/bowtie_map_SRR10379722.tsv
+    reason: Missing output files: results/mapping/SRR10379722.bam; Input files updated by another job: results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.4.ebwt, results/trimmed/SRR10379722.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt
+    wildcards: sample=SRR10379722
+    resources: tmpdir=/tmp
+Shell command: 
+        bowtie -p 1 -S results/index/reference <(gunzip -c results/trimmed/SRR10379722.trimmed.fastq.gz) 2> logs/bowtie_map_SRR10379722.log             | samtools sort -@ 1 -o results/mapping/SRR10379722.bam -
+        samtools index results/mapping/SRR10379722.bam
+        
+Activating singularity image containers/mapping.sif
+[Sat Dec  5 17:01:08 2026]
+Finished jobid: 4 (Rule: trim)
+15 of 25 steps (60%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 17:01:08 2026]
+localrule bowtie_map:
+    input: results/trimmed/SRR10379721.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    output: results/mapping/SRR10379721.bam, results/mapping/SRR10379721.bam.bai
+    log: logs/bowtie_map_SRR10379721.log
+    jobid: 3
+    benchmark: benchmarks/bowtie_map_SRR10379721.tsv
+    reason: Missing output files: results/mapping/SRR10379721.bam; Input files updated by another job: results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.4.ebwt, results/trimmed/SRR10379721.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt
+    wildcards: sample=SRR10379721
+    resources: tmpdir=/tmp
+Shell command: 
+        bowtie -p 1 -S results/index/reference <(gunzip -c results/trimmed/SRR10379721.trimmed.fastq.gz) 2> logs/bowtie_map_SRR10379721.log             | samtools sort -@ 1 -o results/mapping/SRR10379721.bam -
+        samtools index results/mapping/SRR10379721.bam
+        
+Activating singularity image containers/mapping.sif
+[Sat Dec  5 17:06:39 2026]
+Finished jobid: 18 (Rule: trim)
+16 of 25 steps (64%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 17:06:39 2026]
+localrule bowtie_map:
+    input: results/trimmed/SRR10379725.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    output: results/mapping/SRR10379725.bam, results/mapping/SRR10379725.bam.bai
+    log: logs/bowtie_map_SRR10379725.log
+    jobid: 17
+    benchmark: benchmarks/bowtie_map_SRR10379725.tsv
+    reason: Missing output files: results/mapping/SRR10379725.bam; Input files updated by another job: results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.rev.1.ebwt, results/trimmed/SRR10379725.trimmed.fastq.gz, results/index/reference.4.ebwt, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt
+    wildcards: sample=SRR10379725
+    resources: tmpdir=/tmp
+Shell command: 
+        bowtie -p 1 -S results/index/reference <(gunzip -c results/trimmed/SRR10379725.trimmed.fastq.gz) 2> logs/bowtie_map_SRR10379725.log             | samtools sort -@ 1 -o results/mapping/SRR10379725.bam -
+        samtools index results/mapping/SRR10379725.bam
+        
+Activating singularity image containers/mapping.sif
+[Sat Dec  5 17:08:12 2026]
+Finished jobid: 15 (Rule: trim)
+17 of 25 steps (68%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 17:08:12 2026]
+localrule bowtie_map:
+    input: results/trimmed/SRR10379724.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.4.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.rev.2.ebwt
+    output: results/mapping/SRR10379724.bam, results/mapping/SRR10379724.bam.bai
+    log: logs/bowtie_map_SRR10379724.log
+    jobid: 14
+    benchmark: benchmarks/bowtie_map_SRR10379724.tsv
+    reason: Missing output files: results/mapping/SRR10379724.bam; Input files updated by another job: results/index/reference.2.ebwt, results/index/reference.3.ebwt, results/index/reference.rev.1.ebwt, results/index/reference.4.ebwt, results/trimmed/SRR10379724.trimmed.fastq.gz, results/index/reference.1.ebwt, results/index/reference.rev.2.ebwt
+    wildcards: sample=SRR10379724
+    resources: tmpdir=/tmp
+Shell command: 
+        bowtie -p 1 -S results/index/reference <(gunzip -c results/trimmed/SRR10379724.trimmed.fastq.gz) 2> logs/bowtie_map_SRR10379724.log             | samtools sort -@ 1 -o results/mapping/SRR10379724.bam -
+        samtools index results/mapping/SRR10379724.bam
+        
+Activating singularity image containers/mapping.sif
+[Sat Dec  5 17:08:39 2026]
+Finished jobid: 11 (Rule: bowtie_map)
+18 of 25 steps (72%) done
+[Sat Dec  5 17:21:14 2026]
+Finished jobid: 8 (Rule: bowtie_map)
+19 of 25 steps (76%) done
+[Sat Dec  5 17:33:55 2026]
+Finished jobid: 3 (Rule: bowtie_map)
+20 of 25 steps (80%) done
+[Sat Dec  5 17:33:57 2026]
+Finished jobid: 17 (Rule: bowtie_map)
+21 of 25 steps (84%) done
+[Sat Dec  5 17:37:24 2026]
+Finished jobid: 14 (Rule: bowtie_map)
+22 of 25 steps (88%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 17:37:24 2026]
+localrule count:
+    input: results/mapping/SRR10379721.bam, results/mapping/SRR10379722.bam, results/mapping/SRR10379723.bam, results/mapping/SRR10379724.bam, results/mapping/SRR10379725.bam, results/mapping/SRR10379726.bam, data/reference.gff
+    output: results/counts/counts.txt
+    log: logs/featurecounts.log
+    jobid: 2
+    benchmark: benchmarks/count.tsv
+    reason: Missing output files: results/counts/counts.txt; Input files updated by another job: results/mapping/SRR10379721.bam, results/mapping/SRR10379725.bam, results/mapping/SRR10379726.bam, results/mapping/SRR10379723.bam, results/mapping/SRR10379722.bam, results/mapping/SRR10379724.bam, data/reference.gff
+    threads: 8
+    resources: tmpdir=/tmp
+Shell command: 
+        featureCounts -t gene -g ID -s 1 -F GTF             -T 8 -a data/reference.gff -o results/counts/counts.txt results/mapping/SRR10379721.bam results/mapping/SRR10379722.bam results/mapping/SRR10379723.bam results/mapping/SRR10379724.bam results/mapping/SRR10379725.bam results/mapping/SRR10379726.bam > logs/featurecounts.log 2>&1
+        
+Activating singularity image containers/subread.sif
+[Sat Dec  5 17:39:17 2026]
+Finished jobid: 2 (Rule: count)
+23 of 25 steps (92%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 17:39:17 2026]
+localrule deseq2:
+    input: results/counts/counts.txt, results/annotation/translation_genes.txt, data/reference.gff
+    output: results/deseq2/deseq2_results.csv, results/figures/MA_plot_all.pdf, results/figures/MA_plot_translation.pdf
+    log: logs/deseq2.log
+    jobid: 1
+    benchmark: benchmarks/deseq2.tsv
+    reason: Missing output files: results/figures/MA_plot_translation.pdf, results/figures/MA_plot_all.pdf; Input files updated by another job: data/reference.gff, results/annotation/translation_genes.txt, results/counts/counts.txt
+    resources: tmpdir=/tmp
+Shell command: 
+        Rscript scripts/deseq2_ma.R results/counts/counts.txt results/annotation/translation_genes.txt data/reference.gff             SRR10379721:persister,SRR10379722:persister,SRR10379723:persister,SRR10379724:control,SRR10379725:control,SRR10379726:control results > logs/deseq2.log 2>&1
+        
+Activating singularity image containers/deseq2.sif
+[Sat Dec  5 17:39:42 2026]
+Finished jobid: 1 (Rule: deseq2)
+24 of 25 steps (96%) done
+Select jobs to execute...
+Execute 1 jobs...
+[Sat Dec  5 17:39:42 2026]
+localrule all:
+    input: results/figures/MA_plot_all.pdf, results/figures/MA_plot_translation.pdf
+    jobid: 0
+    reason: Input files updated by another job: results/figures/MA_plot_translation.pdf, results/figures/MA_plot_all.pdf
+    resources: tmpdir=/tmp
+Shell command: None
+[Sat Dec  5 17:39:42 2026]
+Finished jobid: 0 (Rule: all)
+25 of 25 steps (100%) done
+Complete log(s): /home/ubuntu/Reprohack/Projet_1/.snakemake/log/2026-12-05T154602.519335.snakemake.log
+Elapsed time: 1:53:40.062192

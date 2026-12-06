@@ -1,9 +1,9 @@
 *.sif
 *.img
 data/
-results/
-logs/
+results/trimmed/
 logs_archive/
 .snakemake/
 .ncbi/
 .wget-hsts
+results/mapping/
