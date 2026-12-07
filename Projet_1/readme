@@ -11,13 +11,11 @@ Ce dossier contient un workflow **Snakemake** dont chaque étape s'exécute dans
 
 Ce README décrit le **projet 1** uniquement.
 
-**Auteurs** : Thomas Cohen--François, Anna Garnon, Cyprien Laruelle, Alexandre Saudrais.
-
 ---
 
-## 1. Lancer l'analyse en bref
+## 1. Lancer l'analyse
 
-Sur une machine Ubuntu avec Apptainer, Snakemake et un accès internet (voir les prérequis, section 2) :
+Sur une machine Ubuntu avec Apptainer, Snakemake et un accès internet :
 
 ```bash
 git clone https://github.com/Alexso1010/Reprohack.git
@@ -35,7 +33,7 @@ bash run.sh
 | `bash run.sh -n` | test à blanc : liste les tâches sans les exécuter |
 | `bash run.sh --rerun-incomplete --keep-going` | reprend après un échec, sans refaire ce qui est fait |
 
-Tous les arguments donnés à `run.sh` sont transmis à Snakemake. Pour une longue exécution à distance, lance-la dans `tmux` : une coupure SSH n'arrête alors pas le workflow.
+Tous les arguments donnés à `run.sh` sont transmis à Snakemake.
 
 ---
 
@@ -64,8 +62,6 @@ sudo apt install -y software-properties-common
 sudo add-apt-repository -y ppa:apptainer/ppa
 sudo apt update && sudo apt install -y apptainer
 ```
-
-Réactive l'environnement à chaque nouvelle connexion : `source ~/venv_projet/bin/activate`.
 
 **Ressources**
 
@@ -149,8 +145,6 @@ apptainer exec containers/subread.sif featureCounts -v
 apptainer exec containers/deseq2.sif Rscript -e 'packageVersion("DESeq2"); R.version.string'
 ```
 
-Pour reconstruire une image : supprime son `.sif`, puis relance `bash build_containers.sh`.
-
 ---
 
 ## 6. Résultats
@@ -181,7 +175,7 @@ Les nombres exacts peuvent varier légèrement si le GFF ou les versions de logi
 
 ## 7. Choix et hypothèses
 
-L'article ne précise pas tout. Ces choix sont à connaître pour juger de la reproduction.
+L'article ne précise pas tout. Ces choix sont à connaître pour juger de la reproduction des résultats.
 
 | Point | Choix | Raison |
 |---|---|---|
@@ -219,8 +213,6 @@ L'article ne précise pas tout. Ces choix sont à connaître pour juger de la re
 | Téléchargements SRA qui échouent ou bloquent | disque plein ou réseau | `df -h` ; libérer de la place ; relancer |
 | `RuleException … wildcards` | wildcards différents dans `output`, `log` et `benchmark` d'une règle | harmoniser les noms de fichiers de cette règle |
 
-Pour retrouver la cause d'un échec : `grep -n -B 5 -A 15 "Error in rule" logs/run_*.log`.
-
 ---
 
 ## 10. Arborescence
@@ -238,5 +230,3 @@ Projet_1/
 │   └── kegg_translation_genes.py
 └── resultats/                # résultats versionnés d'une exécution
 ```
-
-Ne sont pas versionnés (`.gitignore`) : les images (`*.sif`), `data/`, `results/trimmed/`, `results/mapping/` et `.snakemake/`.
