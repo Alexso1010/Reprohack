@@ -95,9 +95,3 @@ k=31 sans décoys sur le cDNA Ensembl 100, `-l A --validateMappings`, DESeq2 par
 temps via tximport (`txOut=TRUE`), filtre de faible expression (somme des counts
 >= 10), p brute < 0,05 et |log2FC| >= 1,5.
 
-## Limites
-
-Ce code n'a **pas été exécuté sur les vraies données** lors de sa rédaction
-(pas d'accès réseau dans l'environnement de génération). Il faut s'attendre à
-quelques ajustements : nom exact de la commande Trimmomatic dans l'image fournie,
-format des métadonnées ENA, versions de paquets.
