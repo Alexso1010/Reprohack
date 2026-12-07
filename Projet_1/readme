@@ -1,0 +1,242 @@
+# Projet 1 : reproduction de l'analyse RNA-seq des persisters de *S. aureus*
+
+Ce dossier contient un workflow **Snakemake** dont chaque étape s'exécute dans un conteneur **Apptainer**. Il reproduit une partie de l'analyse de l'article suivant :
+
+> Peyrusson F, Varet H, Nguyen TK, Legendre R, Sismeiro O, Coppée J-Y, Wolz C, Tenson T, Van Bambeke F. *Intracellular Staphylococcus aureus persisters upon antibiotic exposure.* Nat Commun. 2020;11:2200. doi:[10.1038/s41467-020-15966-7](https://doi.org/10.1038/s41467-020-15966-7)
+
+**Figures reproduites**
+
+- **Supp. Fig. 3** : MA-plot de l'ensemble des gènes (persisters contre contrôle).
+- **Fig. 3c** : MA-plot des gènes liés à la traduction, avec les aminoacyl-tRNA synthétases entourées et six gènes étiquetés (`frr`, `infA`, `infB`, `infC`, `tsf`, `pth`).
+
+Ce README décrit le **projet 1** uniquement.
+
+**Auteurs** : Thomas Cohen--François, Anna Garnon, Cyprien Laruelle, Alexandre Saudrais.
+
+---
+
+## 1. Lancer l'analyse en bref
+
+Sur une machine Ubuntu avec Apptainer, Snakemake et un accès internet (voir les prérequis, section 2) :
+
+```bash
+git clone https://github.com/Alexso1010/Reprohack.git
+cd Reprohack/Projet_1
+bash run.sh
+```
+
+`run.sh` construit d'abord les conteneurs (`build_containers.sh`), puis lance Snakemake. Mesuré sur une machine de 8 cœurs : environ 2 h (1 h 53) pour l'exécution complète.
+
+| Commande | Effet |
+|---|---|
+| `bash run.sh` | exécution complète, jusqu'aux deux figures |
+| `CORES=8 bash run.sh` | choisit le nombre de cœurs |
+| `bash run.sh midterm` | première partie seulement : données, génome, annotation et index |
+| `bash run.sh -n` | test à blanc : liste les tâches sans les exécuter |
+| `bash run.sh --rerun-incomplete --keep-going` | reprend après un échec, sans refaire ce qui est fait |
+
+Tous les arguments donnés à `run.sh` sont transmis à Snakemake. Pour une longue exécution à distance, lance-la dans `tmux` : une coupure SSH n'arrête alors pas le workflow.
+
+---
+
+## 2. Prérequis
+
+| Élément | Version utilisée | Remarque |
+|---|---|---|
+| Système | Ubuntu 24.04 (VM de 8 cœurs) | Python 3.12.3 (version du système) |
+| Snakemake | 9.27.2 | `pip install snakemake==9.27.2` dans un environnement virtuel |
+| Apptainer | version du dépôt PPA officiel | utilisé par la directive `container:` de Snakemake |
+| `wget`, `git` | | utilisés par `run.sh` et `build_containers.sh` |
+
+**Installation sur une machine neuve (Ubuntu)**
+
+```bash
+sudo apt update
+sudo apt install -y python3-venv python3-pip wget git tmux
+
+# Snakemake (version figée), dans un environnement virtuel
+python3 -m venv ~/venv_projet
+source ~/venv_projet/bin/activate
+pip install snakemake==9.27.2
+
+# Apptainer
+sudo apt install -y software-properties-common
+sudo add-apt-repository -y ppa:apptainer/ppa
+sudo apt update && sudo apt install -y apptainer
+```
+
+Réactive l'environnement à chaque nouvelle connexion : `source ~/venv_projet/bin/activate`.
+
+**Ressources**
+
+- Réseau : l'exécution télécharge les lectures (SRA), le génome et l'annotation (NCBI), la liste de gènes (KEGG), Bowtie 0.12.7 (SourceForge) et les images de base des conteneurs.
+- Disque : prévoir plusieurs dizaines de Go (de 27 à 52 millions de lectures par échantillon, avec des fichiers temporaires de `fasterq-dump`).
+- La construction de certaines images peut demander `--fakeroot` ou `sudo` selon la machine.
+
+---
+
+## 3. Données et configuration
+
+Les lectures proviennent du jeu public **GEO GSE139659** : 3 échantillons persisters et 3 contrôles, séquencés en lectures simples (single-end) de 65 pb. Les échantillons sont déclarés dans `config.yaml`, et c'est ce fichier qui pilote le workflow :
+
+```yaml
+samples:
+  SRR10379721: persister
+  SRR10379722: persister
+  SRR10379723: persister
+  SRR10379724: control
+  SRR10379725: control
+  SRR10379726: control
+
+kegg_pathways: "sao03010 sao00970 br:sao03012"
+```
+
+- Les conditions doivent être exactement `persister` ou `control` : le script R en dépend.
+- `kegg_pathways` liste les sources KEGG des gènes de la traduction (organisme `sao`, *S. aureus* NCTC 8325). Les entrées précédées de `br:` sont des classifications BRITE, les autres des voies.
+- Le fichier doit être du YAML valide : indentation par **espaces**, jamais par tabulations.
+
+**Référence**
+
+- Génome : *S. aureus* NCTC 8325, accession CP000253.1 (NCBI efetch).
+- Annotation : GFF3 du même génome (NCBI sviewer). Elle contient des locus tags (`SAOUHSC_xxxxx`) mais pas de symboles de gènes (`infA`, `tsf`…).
+
+---
+
+## 4. Le workflow
+
+```
+SRA ──download──▶ trim ──▶ bowtie_map ──▶ count ──▶ deseq2 ──▶ MA-plots
+                             ▲              ▲          ▲
+NCBI ─get_genome─▶ bowtie_index             │          │
+NCBI ─get_annotation────────────────────────┘          │
+KEGG ─translation_genes────────────────────────────────┘
+```
+
+| Règle | Rôle | Image |
+|---|---|---|
+| `download` | `fasterq-dump` puis compression `pigz` | `sratoolkit.sif` |
+| `trim` | `cutadapt -q 20 -m 25` | `cutadapt.sif` |
+| `get_genome`, `get_annotation` | téléchargement du fasta et du GFF3 (avec relances) | `utils.sif` |
+| `bowtie_index` | `bowtie-build` | `mapping.sif` |
+| `bowtie_map` | `bowtie` (paramètres par défaut), puis `samtools sort` et `index` : le BAM trié est écrit directement, sans SAM intermédiaire | `mapping.sif` |
+| `count` | `featureCounts -t gene -g ID -s 1 -F GTF` | `subread.sif` |
+| `translation_genes` | liste des gènes de la traduction via l'API REST de KEGG | `utils.sif` |
+| `deseq2` | DESeq2 (persister contre control) puis les deux MA-plots | `deseq2.sif` |
+
+Cibles : `all` (les deux figures) et `midterm` (données, génome, annotation, index).
+
+---
+
+## 5. Conteneurs
+
+Chaque image est construite depuis une recette versionnée, `containers/<nom>.def`, par `build_containers.sh` (un `.sif` déjà présent n'est pas reconstruit).
+
+| Image | Contenu |
+|---|---|
+| `cutadapt` | cutadapt 1.11 (pip, `python:3.6`) |
+| `sratoolkit` | sra-tools (micromamba 1.5.8) et pigz |
+| `mapping` | Bowtie 0.12.7 (binaire précompilé de SourceForge) et samtools (Ubuntu 22.04) |
+| `utils` | wget, python3 |
+| `subread` | featureCounts |
+| `deseq2` | R et DESeq2 |
+
+**Versions exactes dans les images**
+
+```bash
+apptainer exec containers/mapping.sif bowtie --version
+apptainer exec containers/mapping.sif samtools --version | head -1
+apptainer exec containers/subread.sif featureCounts -v
+apptainer exec containers/deseq2.sif Rscript -e 'packageVersion("DESeq2"); R.version.string'
+```
+
+Pour reconstruire une image : supprime son `.sif`, puis relance `bash build_containers.sh`.
+
+---
+
+## 6. Résultats
+
+Les sorties sont écrites dans `results/` (ignoré par git) :
+
+| Fichier | Contenu |
+|---|---|
+| `results/figures/MA_plot_all.pdf` | Supp. Fig. 3 (tous les gènes) |
+| `results/figures/MA_plot_translation.pdf` | Fig. 3c (gènes de la traduction) |
+| `results/deseq2/deseq2_results.csv` | table DESeq2 complète (`baseMean`, `log2FoldChange`, `padj`, `locus`, `name`…) |
+| `results/counts/counts.txt` | comptages par gène et par échantillon (featureCounts) |
+| `results/annotation/translation_genes.txt` | locus tags des gènes de la traduction |
+| `logs/` | un journal par tâche ; `logs/deseq2.log` donne les nombres de gènes testés et significatifs |
+
+Le dossier `resultats/` du dépôt contient une copie versionnée des résultats d'une exécution complète (figures, table DESeq2, résumé de comptage).
+
+**Valeurs obtenues lors de notre exécution** (pour vérifier une relance) :
+
+- 2967 gènes testés, dont 2752 avec une p-value ajustée calculée ;
+- 1482 gènes différentiellement exprimés (padj < 0,05), dont 711 sur-exprimés et 771 sous-exprimés, contre 1477 dans l'article ;
+- 20 aminoacyl-tRNA synthétases repérées dans le GFF ;
+- taux d'alignement de Bowtie compris entre 36 % et 77 % selon l'échantillon.
+
+Les nombres exacts peuvent varier légèrement si le GFF ou les versions de logiciels changent entre deux exécutions.
+
+---
+
+## 7. Choix et hypothèses
+
+L'article ne précise pas tout. Ces choix sont à connaître pour juger de la reproduction.
+
+| Point | Choix | Raison |
+|---|---|---|
+| Seuil de qualité du trimming | `-q 20` | absent de l'article ; valeur donnée par le sujet |
+| Adaptateurs | aucune option `-a` | l'article dit seulement que les adaptateurs ont été retirés |
+| Type de lectures | single-end | les lectures sont de type single read (65 pb) |
+| Bowtie | 0.12.7, binaire précompilé | version de l'article ; absente de Damona (seule la 1.3.1 y figure) |
+| samtools | version d'Ubuntu 22.04 | non précisée dans l'article ; nécessaire dans la même image que Bowtie pour le pipe |
+| Gènes de la traduction | voies KEGG `sao03010` (Ribosome), `sao00970` (Aminoacyl-tRNA), BRITE `sao03012` (facteurs de traduction) | liste non publiée ; les facteurs `infA/B/C`, `tsf`, `frr` ne sont dans aucune voie |
+| Aminoacyl-tRNA synthétases | repérées dans les lignes CDS du GFF (produit contenant « tRNA ligase » ou « tRNA synthetase ») | méthode non décrite dans l'article |
+| Gènes étiquetés sur la Fig. 3c | identifiés par locus tag (AureoWiki) : `tsf` SAOUHSC_01234, `frr` SAOUHSC_01236, `infB` SAOUHSC_01246, `infC` SAOUHSC_01786, `infA` SAOUHSC_02489, `pth` SAOUHSC_00475 | le GFF ne contient pas de symboles de gènes |
+| Décalage des étiquettes | réglé à l'œil | présentation seulement, sans effet sur les valeurs |
+| Seuil de significativité | padj < 0,05 | seuil de l'article |
+| `pigz` à la place de `gzip` | même fichier produit | permet de choisir le nombre de threads |
+
+---
+
+## 8. Limites de reproductibilité connues
+
+- Les versions de **sra-tools** et de **samtools** ne sont pas figées : elles dépendent du moment de la construction des images.
+- Les images de base (`ubuntu:22.04`, `python:3.6`, `mambaorg/micromamba:1.5.8`) évoluent dans le temps.
+- Le téléchargement du GFF auprès du NCBI a échoué ponctuellement lors d'un essai : les règles de téléchargement réessaient automatiquement.
+- Le GFF et la liste KEGG sont récupérés au moment de l'exécution : ils peuvent changer.
+
+---
+
+## 9. Dépannage
+
+| Symptôme | Cause probable | Que faire |
+|---|---|---|
+| `Config file is not valid JSON or YAML` | tabulation dans `config.yaml`, ou mauvais contenu | `cat -A config.yaml` ; remplacer les tabulations par des espaces |
+| `'snakemake' est introuvable` | environnement virtuel non activé | `source ~/venv_projet/bin/activate` |
+| Une règle échoue avec `command not found` | image construite avant la modification de sa recette | supprimer le `.sif` concerné, relancer `bash build_containers.sh` |
+| `Error in rule get_annotation` | réponse ponctuelle du serveur NCBI | relancer : `bash run.sh --rerun-incomplete --keep-going` |
+| Téléchargements SRA qui échouent ou bloquent | disque plein ou réseau | `df -h` ; libérer de la place ; relancer |
+| `RuleException … wildcards` | wildcards différents dans `output`, `log` et `benchmark` d'une règle | harmoniser les noms de fichiers de cette règle |
+
+Pour retrouver la cause d'un échec : `grep -n -B 5 -A 15 "Error in rule" logs/run_*.log`.
+
+---
+
+## 10. Arborescence
+
+```
+Projet_1/
+├── README.md
+├── run.sh                    # point d'entrée : conteneurs, puis Snakemake
+├── build_containers.sh       # construit les images .sif depuis containers/*.def
+├── Snakefile                 # définition du workflow
+├── config.yaml               # échantillons et sources KEGG
+├── containers/               # recettes Apptainer (*.def)
+├── scripts/
+│   ├── deseq2_ma.R           # DESeq2 et MA-plots
+│   └── kegg_translation_genes.py
+└── resultats/                # résultats versionnés d'une exécution
+```
+
+Ne sont pas versionnés (`.gitignore`) : les images (`*.sif`), `data/`, `results/trimmed/`, `results/mapping/` et `.snakemake/`.
